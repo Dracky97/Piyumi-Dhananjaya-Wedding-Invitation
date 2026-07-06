@@ -9,11 +9,15 @@ import { MapPin, Calendar, Clock, Heart, ChevronDown, Send } from 'lucide-react'
 import backgroundImage from './background.jpg';
 import backgroundMusic from './background.mp3';
 
+const RSVP_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoimOnfSSltgS1fEjVufLPGWZKVM__fQQLb6UzXuh4iTs3cD2-Ij4pU0-m58949CsF4Q/exec';
+
 export default function App() {
   const musicRef = useRef<HTMLAudioElement>(null);
   const [isScrolled, setIsScrolled] = useState(false);
   const [rsvpForm, setRsvpForm] = useState({ name: '', email: '', attending: 'yes', guests: '1' });
   const [isSubmitted, setIsSubmitted] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState('');
 
   useEffect(() => {
     const handleScroll = () => {
@@ -57,10 +61,32 @@ export default function App() {
     };
   }, []);
 
-  const handleRsvpSubmit = (e: React.FormEvent) => {
+  const handleRsvpSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    // Simulate API call
-    setTimeout(() => setIsSubmitted(true), 800);
+    setIsSubmitting(true);
+    setSubmitError('');
+
+    try {
+      const rsvpUrl = new URL(RSVP_SCRIPT_URL);
+      rsvpUrl.search = new URLSearchParams({
+        name: rsvpForm.name,
+        email: rsvpForm.email,
+        attending: rsvpForm.attending,
+        guests: rsvpForm.guests,
+        submittedAt: new Date().toISOString(),
+      }).toString();
+
+      await fetch(rsvpUrl.toString(), {
+        method: 'GET',
+        mode: 'no-cors',
+      });
+
+      setIsSubmitted(true);
+    } catch {
+      setSubmitError('We could not send your RSVP. Please try again.');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -320,11 +346,17 @@ export default function App() {
 
                 <button 
                   type="submit"
-                  className="glass-button w-full py-5 rounded-full text-lg tracking-widest uppercase font-medium mt-8 flex items-center justify-center gap-3"
+                  disabled={isSubmitting}
+                  className="glass-button w-full py-5 rounded-full text-lg tracking-widest uppercase font-medium mt-8 flex items-center justify-center gap-3 disabled:cursor-not-allowed disabled:opacity-60"
                 >
-                  <span>Send RSVP</span>
+                  <span>{isSubmitting ? 'Sending...' : 'Send RSVP'}</span>
                   <Send className="w-5 h-5" />
                 </button>
+                {submitError && (
+                  <p className="text-center text-sm text-red-200" role="alert">
+                    {submitError}
+                  </p>
+                )}
               </form>
             )}
           </motion.div>
