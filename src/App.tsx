@@ -3,12 +3,14 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { motion } from 'motion/react';
 import { MapPin, Calendar, Clock, Heart, ChevronDown, Send } from 'lucide-react';
 import backgroundImage from './background.jpg';
+import backgroundMusic from './background.mp3';
 
 export default function App() {
+  const musicRef = useRef<HTMLAudioElement>(null);
   const [isScrolled, setIsScrolled] = useState(false);
   const [rsvpForm, setRsvpForm] = useState({ name: '', email: '', attending: 'yes', guests: '1' });
   const [isSubmitted, setIsSubmitted] = useState(false);
@@ -21,6 +23,40 @@ export default function App() {
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
+  useEffect(() => {
+    const music = musicRef.current;
+    if (!music) return;
+
+    const playMusic = async () => {
+      try {
+        await music.play();
+      } catch {
+        // Some browsers require a user gesture before playing audio.
+      }
+    };
+
+    const handleFirstInteraction = () => {
+      void playMusic();
+      window.removeEventListener('click', handleFirstInteraction);
+      window.removeEventListener('touchstart', handleFirstInteraction);
+      window.removeEventListener('keydown', handleFirstInteraction);
+      window.removeEventListener('scroll', handleFirstInteraction);
+    };
+
+    void playMusic();
+    window.addEventListener('click', handleFirstInteraction);
+    window.addEventListener('touchstart', handleFirstInteraction);
+    window.addEventListener('keydown', handleFirstInteraction);
+    window.addEventListener('scroll', handleFirstInteraction);
+
+    return () => {
+      window.removeEventListener('click', handleFirstInteraction);
+      window.removeEventListener('touchstart', handleFirstInteraction);
+      window.removeEventListener('keydown', handleFirstInteraction);
+      window.removeEventListener('scroll', handleFirstInteraction);
+    };
+  }, []);
+
   const handleRsvpSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     // Simulate API call
@@ -29,6 +65,8 @@ export default function App() {
 
   return (
     <div className="relative min-h-screen overflow-hidden bg-zinc-900">
+      <audio ref={musicRef} src={backgroundMusic} autoPlay loop preload="auto" />
+
       {/* Fixed Background Image */}
       <div 
         className="fixed inset-0 z-0 bg-cover bg-center bg-no-repeat"
@@ -211,7 +249,7 @@ export default function App() {
           >
             <div className="text-center mb-10">
               <h2 className="font-serif text-5xl mb-4">RSVP</h2>
-              <p className="text-white/80 font-light tracking-wide">Kindly respond by August 10th, 2026</p>
+              <p className="text-white/80 font-light tracking-wide">Kindly respond by August 03, 2026</p>
             </div>
 
             {isSubmitted ? (
