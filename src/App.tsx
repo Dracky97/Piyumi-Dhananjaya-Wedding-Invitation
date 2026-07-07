@@ -3,9 +3,9 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { motion } from 'motion/react';
-import { MapPin, Calendar, Clock, Heart, ChevronDown, Send } from 'lucide-react';
+import { MapPin, Calendar, Clock, Heart, ChevronDown, Send, Volume2, VolumeX } from 'lucide-react';
 import backgroundImage from './background.jpg';
 import backgroundMusic from './background.mp3';
 
@@ -14,10 +14,27 @@ const RSVP_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoimOnfSSltgS1
 export default function App() {
   const musicRef = useRef<HTMLAudioElement>(null);
   const [isScrolled, setIsScrolled] = useState(false);
+  const [isMusicPlaying, setIsMusicPlaying] = useState(false);
   const [rsvpForm, setRsvpForm] = useState({ name: '', email: '', attending: 'yes', guests: '1' });
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
+
+  const playMusic = useCallback(async () => {
+    const music = musicRef.current;
+    if (!music) return false;
+
+    try {
+      music.muted = false;
+      music.volume = 0.55;
+      await music.play();
+      setIsMusicPlaying(true);
+      return true;
+    } catch {
+      setIsMusicPlaying(false);
+      return false;
+    }
+  }, []);
 
   useEffect(() => {
     const handleScroll = () => {
@@ -31,35 +48,62 @@ export default function App() {
     const music = musicRef.current;
     if (!music) return;
 
-    const playMusic = async () => {
-      try {
-        await music.play();
-      } catch {
-        // Some browsers require a user gesture before playing audio.
-      }
-    };
-
-    const handleFirstInteraction = () => {
-      void playMusic();
+    const removeInteractionListeners = () => {
       window.removeEventListener('click', handleFirstInteraction);
+      window.removeEventListener('pointerdown', handleFirstInteraction);
       window.removeEventListener('touchstart', handleFirstInteraction);
+      window.removeEventListener('touchend', handleFirstInteraction);
       window.removeEventListener('keydown', handleFirstInteraction);
       window.removeEventListener('scroll', handleFirstInteraction);
     };
 
-    void playMusic();
+    const handleFirstInteraction = () => {
+      void playMusic().then((didPlay) => {
+        if (didPlay) {
+          removeInteractionListeners();
+        }
+      });
+    };
+
+    const syncPlaying = () => setIsMusicPlaying(!music.paused);
+
+    music.volume = 0.55;
+    music.addEventListener('play', syncPlaying);
+    music.addEventListener('pause', syncPlaying);
+    music.addEventListener('ended', syncPlaying);
+
+    void playMusic().then((didPlay) => {
+      if (didPlay) {
+        removeInteractionListeners();
+      }
+    });
+
     window.addEventListener('click', handleFirstInteraction);
+    window.addEventListener('pointerdown', handleFirstInteraction);
     window.addEventListener('touchstart', handleFirstInteraction);
+    window.addEventListener('touchend', handleFirstInteraction);
     window.addEventListener('keydown', handleFirstInteraction);
     window.addEventListener('scroll', handleFirstInteraction);
 
     return () => {
-      window.removeEventListener('click', handleFirstInteraction);
-      window.removeEventListener('touchstart', handleFirstInteraction);
-      window.removeEventListener('keydown', handleFirstInteraction);
-      window.removeEventListener('scroll', handleFirstInteraction);
+      removeInteractionListeners();
+      music.removeEventListener('play', syncPlaying);
+      music.removeEventListener('pause', syncPlaying);
+      music.removeEventListener('ended', syncPlaying);
     };
-  }, []);
+  }, [playMusic]);
+
+  const handleMusicToggle = () => {
+    const music = musicRef.current;
+    if (!music) return;
+
+    if (music.paused) {
+      void playMusic();
+    } else {
+      music.pause();
+      setIsMusicPlaying(false);
+    }
+  };
 
   const handleRsvpSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -92,6 +136,15 @@ export default function App() {
   return (
     <div className="relative min-h-screen overflow-hidden bg-zinc-900">
       <audio ref={musicRef} src={backgroundMusic} autoPlay loop preload="auto" />
+      <button
+        type="button"
+        onClick={handleMusicToggle}
+        className="fixed right-4 top-4 z-50 flex h-12 w-12 items-center justify-center rounded-full glass-button text-white"
+        aria-label={isMusicPlaying ? 'Pause background music' : 'Play background music'}
+        title={isMusicPlaying ? 'Pause background music' : 'Play background music'}
+      >
+        {isMusicPlaying ? <Volume2 className="h-5 w-5" /> : <VolumeX className="h-5 w-5" />}
+      </button>
 
       {/* Fixed Background Image */}
       <div 
